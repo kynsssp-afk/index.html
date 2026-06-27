@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>ANYTIME FITNESS トレーニングログ</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --af-purple: #6B3FA0;
+      --af-purple-dark: #4A2A72;
+      --af-purple-light: #8B5CC8;
+      --af-purple-faint: #F0E8FF;
+      --af-black: #111111;
+      --af-white: #FFFFFF;
+      --af-gray: #F5F5F5;
+      --af-gray-mid: #CCCCCC;
+      --af-red: #E53E3E;
+      --af-green: #2ECC71;
+      --radius: 12px;
+      --shadow: 0 2px 12px rgba(107,63,160,0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Arial Black', 'Arial', sans-serif;
+      background: var(--af-black);
+      color: var(--af-white);
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ===== SWIPE WRAPPER ===== */
+    #app-wrapper {
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+    #pages-track {
+      display: flex;
+      width: 200%;
+      height: 100%;
+      transition: transform 0.38s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .page {
+      width: 50%;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ===== HEADER ===== */
+    .page-header {
+      background: linear-gradient(135deg, var(--af-purple-dark) 0%, var(--af-purple) 100%);
+      padding: 14px 18px 10px;
+      flex-shrink: 0;
+    }
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .af-logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--af-white);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .af-logo-icon svg { width: 22px; height: 22px; }
+    .brand-name {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--af-white);
+      line-height: 1.1;
+    }
+    .brand-name span { display: block; font-size: 13px; letter-spacing: 2px; }
+    .gym-name-display {
+      font-size: 11px;
+      color: rgba(255,255,255,0.7);
+      text-align: right;
+      max-width: 140px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      line-height: 1.3;
+    }
+    .header-info {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: rgba(255,255,255,0.85);
+      font-weight: 700;
+    }
+    .weather-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 20px;
+      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .weather-icon { font-size: 14px; }
+
+    /* ===== TABS / PAGE INDICATOR ===== */
+    .tab-bar {
+      display: flex;
+      background: var(--af-purple-dark);
+      border-bottom: 2px solid var(--af-purple-light);
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 8px 0;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.5);
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: color 0.2s, border-bottom 0.2s;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active {
+      color: var(--af-white);
+      border-bottom: 3px solid #C084FF;
+    }
+
+    /* ===== SCROLL AREA ===== */
+    .page-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--af-gray);
+      padding: 14px 12px 120px; /* バナー分の余白 */
+    }
+
+    /* ===== SECTION CARD ===== */
+    .section-card {
+      background: var(--af-white);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    /* ===== ACCORDION ===== */
+    .accordion-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      cursor: pointer;
+      background: var(--af-white);
+      border: none;
+      width: 100%;
+      text-align: left;
+    }
+    .accordion-header:active { background: var(--af-purple-faint); }
+    .accordion-title {
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--af-black);
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .muscle-emoji { font-size: 18px; }
+    .accordion-chevron {
+      color: var(--af-purple);
+      font-size: 16px;
+      font-weight: 900;
+      transition: transform 0.25s;
+      flex-shrink: 0;
+    }
+    .accordion-header.open .accordion-chevron { transform: rotate(180deg); }
+    .accordion-body {
+      display: none;
+      border-top: 1px solid #EEE;
+    }
+    .accordion-body.open { display: block; }
+
+    /* ===== EXERCISE ROWS ===== */
+    .exercise-list { padding: 6px 0; }
+    .exercise-row {
+      padding: 10px 14px;
+      border-bottom: 1px solid #F0F0F0;
+      cursor: pointer;
+    }
+    .exercise-row:last-child { border-bottom: none; }
+    .exercise-row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .exercise-name-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--af-black);
+    }
+    .exercise-chevron {
+      color: var(--af-purple);
+      font-size: 13px;
+      transition: transform 0.2s;
+    }
+    .exercise-row.open .exercise-chevron { transform: rotate(180deg); }
+    .exercise-controls {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed #E0D0FF;
+    }
+    .exercise-row.open .exercise-controls { display: block; }
+
+    /* ===== SET ENTRY ===== */
+    .set-entry-area { }
+    .set-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .set-meta-row label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #666;
+      flex-shrink: 0;
+    }
+    .reps-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--af-purple-faint);
+      border: 2px solid var(--af-purple);
+      border-radius: 8px;
+      padding: 6px 28px 6px 10px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--af-purple-dark);
+      width: 80px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236B3FA0' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      cursor: pointer;
+    }
+    .weight-input {
+      background: var(--af-purple-faint);
+      border: 2px solid var(--af-purple);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 14px;
+      font-weight: 900;
+      color: var(--af-purple-dark);
+      width: 72px;
+      text-align: center;
+      -moz-appearance: textfield;
+    }
+    .weight-input::-webkit-outer-spin-button,
+    .weight-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .weight-input:focus { outline: none; border-color: var(--af-purple-light); background: #fff; }
+
+    /* ===== STOPWATCH ===== */
+    .stopwatch-area {
+      background: var(--af-black);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .stopwatch-display {
+      font-size: 28px;
+      font-weight: 900;
+      color: #C084FF;
+      text-align: center;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+    .sw-btn-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+    .sw-btn {
+      flex: 1;
+      padding: 8px 4px;
+      border: none;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: opacity 0.15s;
+    }
+    .sw-btn:active { opacity: 0.7; }
+    .sw-btn.start { background: var(--af-green); color: #fff; }
+    .sw-btn.stop  { background: var(--af-red); color: #fff; }
+    .sw-btn.record { background: var(--af-purple); color: #fff; }
+
+    /* ===== RECORDED SETS ===== */
+    .recorded-sets { }
+    .set-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--af-purple-faint);
+      border: 1px solid #D0B0FF;
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--af-purple-dark);
+      margin: 3px 2px;
+    }
+    .set-tag .interval {
+      color: var(--af-red);
+      font-weight: 900;
+    }
+
+    /* ===== ADD SET BUTTON ===== */
+    .add-set-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: 2px dashed var(--af-purple-light);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--af-purple);
+      cursor: pointer;
+      width: 100%;
+      margin-top: 6px;
+    }
+    .add-set-btn:active { background: var(--af-purple-faint); }
+
+    /* ===== SAVE BANNER (常設フローティング) ===== */
+    .save-banner {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(135deg, var(--af-purple-dark) 0%, var(--af-purple) 100%);
+      z-index: 200;
+      padding: 0;
+      box-shadow: 0 -4px 20px rgba(107,63,160,0.45);
+      display: none; /* page1のみ表示 */
+    }
+    .save-banner.page1-active { display: block; }
+    .save-banner-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px 14px;
+      padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+    .save-banner-label {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .save-banner-title {
+      font-size: 12px;
+      font-weight: 900;
+      color: rgba(255,255,255,0.65);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .save-banner-sets {
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--af-white);
+      letter-spacing: 0.3px;
+    }
+    .save-session-btn {
+      background: var(--af-white);
+      color: var(--af-purple-dark);
+      border: none;
+      border-radius: 24px;
+      padding: 10px 22px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+      transition: transform 0.12s, opacity 0.12s;
+      flex-shrink: 0;
+    }
+    .save-session-btn:active { transform: scale(0.96); opacity: 0.85; }
+
+    /* ===== PAGE 2 - SUMMARY ===== */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .stat-box {
+      background: var(--af-white);
+      border-radius: var(--radius);
+      padding: 12px 8px;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+    .stat-num {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--af-purple);
+      display: block;
+    }
+    .stat-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #888;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-top: 2px;
+      display: block;
+    }
+
+    .history-card {
+      background: var(--af-white);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      margin-bottom: 10px;
+    }
+    .history-date-header {
+      background: linear-gradient(90deg, var(--af-purple-dark), var(--af-purple));
+      color: white;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 8px 14px;
+      letter-spacing: 0.5px;
+    }
+    .history-session-row {
+      padding: 8px 14px;
+      font-size: 12px;
+      color: var(--af-black);
+      border-bottom: 1px solid #F0F0F0;
+      display: flex;
+      justify-content: space-between;
+    }
+    .history-session-row:last-child { border-bottom: none; }
+    .history-session-right {
+      font-weight: 700;
+      color: var(--af-purple);
+    }
+
+    /* ===== CHART AREA ===== */
+    .chart-section {
+      background: var(--af-white);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-bottom: 10px;
+    }
+    .chart-section-title {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--af-black);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .chart-filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .chart-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: var(--af-purple-faint);
+      border: 2px solid var(--af-purple);
+      border-radius: 8px;
+      padding: 7px 28px 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--af-purple-dark);
+      flex: 1;
+      min-width: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%236B3FA0' d='M0 0l6 8 6-8z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      cursor: pointer;
+    }
+    .chart-wrapper { position: relative; height: 200px; }
+    .chart-empty {
+      text-align: center;
+      padding: 40px 0;
+      color: #AAA;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--af-purple-dark);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 24px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s, transform 0.3s;
+      z-index: 200;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ===== EMPTY STATE PAGE 2 ===== */
+    .empty-p2 {
+      text-align: center;
+      padding: 60px 20px;
+      color: #AAA;
+    }
+    .empty-p2 .empty-icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-p2 p { font-size: 14px; font-weight: 700; color: #999; }
+
+    /* Scrollbar */
+    .page-scroll::-webkit-scrollbar { width: 4px; }
+    .page-scroll::-webkit-scrollbar-track { background: transparent; }
+    .page-scroll::-webkit-scrollbar-thumb { background: var(--af-purple-light); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- SAVE BANNER (常設フローティング・ページ1のみ表示) -->
+<div class="save-banner" id="saveBanner">
+  <div class="save-banner-inner">
+    <div class="save-banner-label">
+      <span class="save-banner-title">TODAY'S TRAINING</span>
+      <span class="save-banner-sets" id="bannerSetsLabel">記録を開始してください</span>
+    </div>
+    <button class="save-session-btn" id="saveSesBtn" onclick="saveSession()">保存 💾</button>
+  </div>
+</div>
+
+<!-- APP WRAPPER -->
+<div id="app-wrapper">
+  <div id="pages-track">
+
+    <!-- ===== PAGE 1: RECORD ===== -->
+    <div class="page" id="page1">
+      <!-- Header -->
+      <div class="page-header">
+        <div class="header-top">
+          <div class="brand-row">
+            <div class="af-logo-icon">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="12" cy="5" r="2.5" fill="#6B3FA0"/>
+                <path d="M12 8.5 L8 14 L10.5 14 L9 21 L12 16 L15 21 L13.5 14 L16 14 Z" fill="#6B3FA0"/>
+                <path d="M8 14 L5 12 M16 14 L19 12" stroke="#6B3FA0" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="brand-name">
+              <span>ANYTIME</span>FITNESS
+            </div>
+          </div>
+          <div class="gym-name-display" id="gymNameDisplay">📍 取得中...</div>
+        </div>
+        <div class="header-info">
+          <span id="dateDisplay">—</span>
+          <div class="weather-badge">
+            <span class="weather-icon" id="weatherIcon">—</span>
+            <span id="weatherTemp">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab Bar -->
+      <div class="tab-bar">
+        <button class="tab-btn active" onclick="goToPage(0)">📋 記録</button>
+        <button class="tab-btn" onclick="goToPage(1)">📊 サマリー</button>
+      </div>
+
+      <!-- Scrollable content -->
+      <div class="page-scroll" id="page1Scroll">
+        <div id="muscleAccordions"></div>
+      </div>
+    </div><!-- /page1 -->
+
+    <!-- ===== PAGE 2: SUMMARY ===== -->
+    <div class="page" id="page2">
+      <div class="page-header">
+        <div class="header-top">
+          <div class="brand-row">
+            <div class="af-logo-icon">
+              <svg viewBox="0 0 24 24" fill="none">
+                <circle cx="12" cy="5" r="2.5" fill="#6B3FA0"/>
+                <path d="M12 8.5 L8 14 L10.5 14 L9 21 L12 16 L15 21 L13.5 14 L16 14 Z" fill="#6B3FA0"/>
+                <path d="M8 14 L5 12 M16 14 L19 12" stroke="#6B3FA0" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="brand-name">
+              <span>ANYTIME</span>FITNESS
+            </div>
+          </div>
+          <div class="gym-name-display" id="gymNameDisplay2">📍 取得中...</div>
+        </div>
+        <div class="header-info">
+          <span id="dateDisplay2">—</span>
+          <div class="weather-badge">
+            <span class="weather-icon" id="weatherIcon2">—</span>
+            <span id="weatherTemp2">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn" onclick="goToPage(0)">📋 記録</button>
+        <button class="tab-btn active" onclick="goToPage(1)">📊 サマリー</button>
+      </div>
+
+      <div class="page-scroll" id="page2Scroll">
+        <!-- Stats -->
+        <div class="summary-stats" id="summaryStats">
+          <div class="stat-box"><span class="stat-num" id="statDays">0</span><span class="stat-label">トレ日数</span></div>
+          <div class="stat-box"><span class="stat-num" id="statSets">0</span><span class="stat-label">総セット</span></div>
+          <div class="stat-box"><span class="stat-num" id="statReps">0</span><span class="stat-label">総レップ</span></div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-section">
+          <div class="chart-section-title">📈 種目別 重量推移 (kg)</div>
+          <div class="chart-filters">
+            <select class="chart-select" id="chartMuscle" onchange="updateChartExercises()">
+              <option value="">部位を選択</option>
+            </select>
+            <select class="chart-select" id="chartExercise" onchange="renderChart()">
+              <option value="">種目を選択</option>
+            </select>
+          </div>
+          <div class="chart-wrapper">
+            <canvas id="mainChart"></canvas>
+            <div class="chart-empty" id="chartEmpty">種目を選択するとグラフが表示されます</div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div id="historyList"></div>
+      </div>
+    </div><!-- /page2 -->
+
+  </div><!-- /pages-track -->
+</div><!-- /app-wrapper -->
+
+<script>
+// ===== DATA =====
+const MUSCLES = [
+  { id: 'chest',   label: '胸',   emoji: '💪', exercises: [
+    'ベンチプレス', 'インクラインベンチプレス', 'デクラインベンチプレス',
+    'チェストプレスマシン', 'ダンベルフライ', 'ケーブルフライ',
+    'ペックフライマシン', 'プッシュアップ', 'ディップス', 'スミスマシンベンチプレス'
+  ]},
+  { id: 'back',    label: '背中', emoji: '🏋️', exercises: [
+    'ラットプルダウン', 'シーテッドロウ', 'ベントオーバーロウ',
+    'ワンハンドロウ', 'チンニング（懸垂）', 'Tバーロウ',
+    'ケーブルロウ', 'ダンベルロウ', 'バーベルデッドリフト', 'スミスマシンロウ'
+  ]},
+  { id: 'legs',    label: '脚',   emoji: '🦵', exercises: [
+    'スクワット', 'レッグプレス', 'レッグエクステンション',
+    'レッグカール', 'ランジ', 'ブルガリアンスクワット',
+    'カーフレイズ', 'ヒップスラスト', 'ルーマニアンデッドリフト', 'スミスマシンスクワット'
+  ]},
+  { id: 'shoulder',label: '肩',   emoji: '🙆', exercises: [
+    'ショルダープレス', 'サイドレイズ', 'フロントレイズ',
+    'リアレイズ', 'アーノルドプレス', 'アップライトロウ',
+    'ケーブルサイドレイズ', 'フェイスプル', 'バーベルショルダープレス', 'スミスマシンショルダープレス'
+  ]},
+  { id: 'biceps',  label: '二頭', emoji: '💪', exercises: [
+    'バーベルカール', 'ダンベルカール', 'ハンマーカール',
+    'インクラインカール', 'ケーブルカール', 'プリーチャーカール',
+    'コンセントレーションカール', 'EZバーカール', 'スパイダーカール', 'ケーブルハンマーカール'
+  ]},
+  { id: 'triceps', label: '三頭', emoji: '🤜', exercises: [
+    'トライセプスプレスダウン', 'オーバーヘッドエクステンション', 'スカルクラッシャー',
+    'ダイヤモンドプッシュアップ', 'ローププレスダウン', 'ケーブルキックバック',
+    'クローズグリップベンチプレス', 'ダンベルキックバック', 'ディップス', 'Vバープレスダウン'
+  ]}
+];
+
+// State
+let currentPage = 0;
+let sessions = JSON.parse(localStorage.getItem('af_sessions') || '[]');
+let currentSetups = {}; // muscle_id -> { exercise_id -> [{reps, interval, sw_*}] }
+let stopwatchStates = {}; // key -> {running, startTime, elapsed, intervalId, displayId}
+let chartInstance = null;
+
+// ===== DATE =====
+function formatDate(d) {
+  const days = ['日', '月', '火', '水', '木', '金', '土'];
+  return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} (${days[d.getDay()]})`;
+}
+const today = new Date();
+const todayStr = formatDate(today);
+document.getElementById('dateDisplay').textContent = todayStr;
+document.getElementById('dateDisplay2').textContent = todayStr;
+
+// ===== GPS + GYM =====
+const ANYTIME_STORES = [
+  { name: '国分寺台店', lat: 35.7236, lng: 139.9147 },
+  { name: '下総中山店', lat: 35.7224, lng: 139.9478 },
+  { name: '市川南口店', lat: 35.7219, lng: 139.9340 },
+  { name: '本八幡店',   lat: 35.7063, lng: 139.9217 },
+  { name: '行徳店',     lat: 35.6810, lng: 139.9110 },
+  { name: '浦安店',     lat: 35.6645, lng: 139.8992 },
+  { name: '西船橋店',   lat: 35.7028, lng: 139.9690 },
+  { name: '松戸店',     lat: 35.7859, lng: 139.9031 },
+];
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371, toR = Math.PI/180;
+  const dLat = (lat2-lat1)*toR, dLng = (lng2-lng1)*toR;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*toR)*Math.cos(lat2*toR)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+function getNearestGym(lat, lng) {
+  let best = ANYTIME_STORES[0], bestDist = Infinity;
+  ANYTIME_STORES.forEach(s => {
+    const d = haversine(lat, lng, s.lat, s.lng);
+    if (d < bestDist) { bestDist = d; best = s; }
+  });
+  return best;
+}
+function initGPS() {
+  if (!navigator.geolocation) {
+    setGymName('位置情報非対応');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const gym = getNearestGym(pos.coords.latitude, pos.coords.longitude);
+      setGymName(`エニタイム ${gym.name}`);
+      fetchWeather(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => {
+      setGymName('エニタイム 国分寺台店');
+      fetchWeather(35.7236, 139.9147);
+    },
+    { timeout: 8000 }
+  );
+}
+function setGymName(name) {
+  document.getElementById('gymNameDisplay').textContent = name;
+  document.getElementById('gymNameDisplay2').textContent = name;
+}
+
+// ===== WEATHER (Open-Meteo, no key required) =====
+async function fetchWeather(lat, lng) {
+  try {
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current_weather=true&hourly=temperature_2m,weathercode&forecast_days=1`;
+    const r = await fetch(url);
+    const d = await r.json();
+    const cw = d.current_weather;
+    const icon = wmoIcon(cw.weathercode);
+    const temp = `${Math.round(cw.temperature)}°C`;
+    ['weatherIcon', 'weatherIcon2'].forEach(id => document.getElementById(id).textContent = icon);
+    ['weatherTemp', 'weatherTemp2'].forEach(id => document.getElementById(id).textContent = temp);
+  } catch(e) {
+    ['weatherIcon','weatherIcon2'].forEach(id => document.getElementById(id).textContent = '🌤');
+    ['weatherTemp','weatherTemp2'].forEach(id => document.getElementById(id).textContent = '--°C');
+  }
+}
+function wmoIcon(code) {
+  if (code === 0) return '☀️';
+  if (code <= 2) return '🌤';
+  if (code <= 3) return '☁️';
+  if (code <= 48) return '🌫';
+  if (code <= 57) return '🌧';
+  if (code <= 67) return '🌧';
+  if (code <= 77) return '❄️';
+  if (code <= 82) return '🌦';
+  if (code <= 86) return '🌨';
+  if (code <= 99) return '⛈';
+  return '🌡';
+}
+
+// ===== SWIPE =====
+let touchStartX = 0, touchStartY = 0, swipeActive = false;
+const track = document.getElementById('pages-track');
+
+document.addEventListener('touchstart', e => {
+  touchStartX = e.touches[0].clientX;
+  touchStartY = e.touches[0].clientY;
+  swipeActive = false;
+}, { passive: true });
+
+document.addEventListener('touchmove', e => {
+  const dx = e.touches[0].clientX - touchStartX;
+  const dy = Math.abs(e.touches[0].clientY - touchStartY);
+  if (Math.abs(dx) > 20 && dy < 60) {
+    swipeActive = true;
+    e.preventDefault();
+  }
+}, { passive: false });
+
+document.addEventListener('touchend', e => {
+  if (!swipeActive) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (dx < -60 && currentPage === 0) goToPage(1);
+  else if (dx > 60 && currentPage === 1) goToPage(0);
+  swipeActive = false;
+});
+
+function goToPage(n) {
+  currentPage = n;
+  track.style.transform = `translateX(${-n * 50}%)`;
+  // Re-sync both tab bars
+  document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+    const tabPage = idx % 2;
+    btn.classList.toggle('active', tabPage === n);
+  });
+  const banner = document.getElementById('saveBanner');
+  if (n === 0) {
+    banner.classList.add('page1-active');
+    checkSaveButton();
+  } else {
+    banner.classList.remove('page1-active');
+    renderPage2();
+  }
+}
+
+// ===== BUILD EXERCISE UI =====
+function buildUI() {
+  const container = document.getElementById('muscleAccordions');
+  MUSCLES.forEach(muscle => {
+    const card = document.createElement('div');
+    card.className = 'section-card';
+    card.innerHTML = `
+      <button class="accordion-header" onclick="toggleMuscle('${muscle.id}', this)">
+        <span class="accordion-title">
+          <span class="muscle-emoji">${muscle.emoji}</span>${muscle.label}
+        </span>
+        <span class="accordion-chevron">▼</span>
+      </button>
+      <div class="accordion-body" id="muscle-body-${muscle.id}">
+        <div class="exercise-list" id="ex-list-${muscle.id}"></div>
+      </div>
+    `;
+    container.appendChild(card);
+
+    const list = card.querySelector(`#ex-list-${muscle.id}`);
+    muscle.exercises.forEach((ex, ei) => {
+      const key = `${muscle.id}_${ei}`;
+      const row = document.createElement('div');
+      row.className = 'exercise-row';
+      row.id = `exrow-${key}`;
+      row.innerHTML = `
+        <div class="exercise-row-header" onclick="toggleExercise('${key}', this.closest('.exercise-row'))">
+          <span class="exercise-name-label">${ex}</span>
+          <span class="exercise-chevron">▼</span>
+        </div>
+        <div class="exercise-controls" id="exctrl-${key}">
+          ${buildSetEntryHTML(key, muscle, ex)}
+        </div>
+      `;
+      list.appendChild(row);
+    });
+  });
+}
+
+function buildSetEntryHTML(key, muscle, exName) {
+  const repsOptions = (() => {
+    let o = `<option value="0">0回</option>`;
+    for (let i = 2; i <= 20; i += 2) o += `<option value="${i}">${i}回</option>`;
+    return o;
+  })();
+  return `
+    <div class="set-entry-area" id="setarea-${key}">
+      <div id="sets-display-${key}" class="recorded-sets"></div>
+      <div class="set-meta-row">
+        <label>重量</label>
+        <input type="number" class="weight-input" id="weight-${key}" placeholder="0" min="0" max="300" step="2.5" inputmode="decimal">
+        <span style="font-size:12px;font-weight:700;color:#666;">kg</span>
+        <label style="margin-left:8px;">回数</label>
+        <select class="reps-select" id="reps-${key}">${repsOptions}</select>
+      </div>
+      <div class="stopwatch-area">
+        <div class="stopwatch-display" id="sw-display-${key}">0:00.0</div>
+        <div class="sw-btn-row">
+          <button class="sw-btn start"  onclick="swStart('${key}')">スタート</button>
+          <button class="sw-btn stop"   onclick="swStop('${key}')">ストップ</button>
+          <button class="sw-btn record" onclick="swRecord('${key}', '${muscle.label}', '${exName}')">記録</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function toggleMuscle(id, btn) {
+  const body = document.getElementById(`muscle-body-${id}`);
+  const isOpen = body.classList.toggle('open');
+  btn.classList.toggle('open', isOpen);
+}
+
+function toggleExercise(key, row) {
+  const wasOpen = row.classList.contains('open');
+  // Close siblings in same muscle list
+  const list = row.closest('.exercise-list');
+  list.querySelectorAll('.exercise-row.open').forEach(r => {
+    r.classList.remove('open');
+    r.querySelector('.exercise-controls').style.display = 'none';
+  });
+  if (!wasOpen) {
+    row.classList.add('open');
+    row.querySelector('.exercise-controls').style.display = 'block';
+  }
+}
+
+// ===== STOPWATCH =====
+function swStart(key) {
+  if (!stopwatchStates[key]) stopwatchStates[key] = { running: false, elapsed: 0, startTime: 0 };
+  const sw = stopwatchStates[key];
+  if (sw.running) return;
+  sw.running = true;
+  sw.startTime = Date.now() - sw.elapsed;
+  sw.intervalId = setInterval(() => {
+    sw.elapsed = Date.now() - sw.startTime;
+    renderSW(key);
+  }, 100);
+}
+
+function swStop(key) {
+  const sw = stopwatchStates[key];
+  if (!sw || !sw.running) return;
+  sw.running = false;
+  clearInterval(sw.intervalId);
+}
+
+function swRecord(key, muscleName, exName) {
+  const sw = stopwatchStates[key] || { elapsed: 0 };
+  const reps = parseInt(document.getElementById(`reps-${key}`).value || '0');
+  const weightEl = document.getElementById(`weight-${key}`);
+  const weight = weightEl ? parseFloat(weightEl.value || '0') : 0;
+  const elapsed = sw.elapsed;
+  const intervalStr = formatElapsed(elapsed);
+
+  // Store in currentSetups
+  if (!currentSetups[key]) currentSetups[key] = [];
+  currentSetups[key].push({ muscle: muscleName, exercise: exName, reps, weight, interval: intervalStr, ms: elapsed });
+
+  // Reset stopwatch
+  if (sw.intervalId) clearInterval(sw.intervalId);
+  stopwatchStates[key] = { running: false, elapsed: 0, startTime: 0 };
+  renderSW(key);
+
+  // Render set tags
+  renderSetTags(key);
+  checkSaveButton();
+  showToast(`記録！ ${exName} ${weight}kg × ${reps}回`);
+}
+
+function formatElapsed(ms) {
+  const totalSec = Math.floor(ms / 1000);
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  const tenth = Math.floor((ms % 1000) / 100);
+  return `${min}:${String(sec).padStart(2,'0')}.${tenth}`;
+}
+
+function renderSW(key) {
+  const sw = stopwatchStates[key] || { elapsed: 0 };
+  const el = document.getElementById(`sw-display-${key}`);
+  if (el) el.textContent = formatElapsed(sw.elapsed);
+}
+
+function renderSetTags(key) {
+  const el = document.getElementById(`sets-display-${key}`);
+  if (!el || !currentSetups[key]) return;
+  el.innerHTML = currentSetups[key].map((s, i) =>
+    `<span class="set-tag">SET${i+1} <b>${s.weight || 0}kg</b> × <b>${s.reps}回</b> <span class="interval">${s.interval}</span></span>`
+  ).join('');
+}
+
+function checkSaveButton() {
+  const allSets = Object.values(currentSetups).flat();
+  const totalSets = allSets.length;
+  const banner = document.getElementById('saveBanner');
+  const label = document.getElementById('bannerSetsLabel');
+  const btn = document.getElementById('saveSesBtn');
+
+  if (currentPage === 0) {
+    banner.classList.add('page1-active');
+  }
+  if (totalSets === 0) {
+    label.textContent = '記録を開始してください';
+    btn.style.opacity = '0.45';
+    btn.style.pointerEvents = 'none';
+  } else {
+    const muscles = [...new Set(allSets.map(s => s.muscle))].join(' · ');
+    label.textContent = `${muscles}｜${totalSets}セット記録中`;
+    btn.style.opacity = '1';
+    btn.style.pointerEvents = 'auto';
+  }
+}
+
+// ===== SAVE SESSION =====
+function saveSession() {
+  if (!Object.values(currentSetups).some(a => a.length > 0)) return;
+
+  const date = today.toISOString().split('T')[0];
+  const allSets = [];
+  Object.values(currentSetups).forEach(sets => sets.forEach(s => allSets.push(s)));
+
+  const session = { date, sets: allSets, savedAt: new Date().toISOString() };
+  sessions.push(session);
+  localStorage.setItem('af_sessions', JSON.stringify(sessions));
+
+  // Reset
+  currentSetups = {};
+  document.querySelectorAll('.recorded-sets').forEach(el => el.innerHTML = '');
+  // バナーをリセット
+  document.getElementById('bannerSetsLabel').textContent = '記録を開始してください';
+  const btn = document.getElementById('saveSesBtn');
+  btn.style.opacity = '0.45';
+  btn.style.pointerEvents = 'none';
+  showToast('✅ トレーニングを保存しました！');
+  setTimeout(() => goToPage(1), 800);
+}
+
+// ===== PAGE 2 RENDER =====
+function renderPage2() {
+  // Stats
+  const totalDays = new Set(sessions.map(s => s.date)).size;
+  const totalSets = sessions.reduce((a, s) => a + s.sets.length, 0);
+  const totalReps = sessions.reduce((a, s) => a + s.sets.reduce((b, set) => b + (set.reps || 0), 0), 0);
+  document.getElementById('statDays').textContent = totalDays;
+  document.getElementById('statSets').textContent = totalSets;
+  document.getElementById('statReps').textContent = totalReps;
+
+  // Chart muscle options
+  const muscleSelect = document.getElementById('chartMuscle');
+  muscleSelect.innerHTML = '<option value="">部位を選択</option>';
+  MUSCLES.forEach(m => {
+    muscleSelect.innerHTML += `<option value="${m.id}">${m.emoji} ${m.label}</option>`;
+  });
+
+  renderChart();
+  renderHistory();
+}
+
+function updateChartExercises() {
+  const muscleId = document.getElementById('chartMuscle').value;
+  const exSelect = document.getElementById('chartExercise');
+  exSelect.innerHTML = '<option value="">種目を選択</option>';
+  if (muscleId) {
+    const muscle = MUSCLES.find(m => m.id === muscleId);
+    muscle.exercises.forEach(ex => {
+      exSelect.innerHTML += `<option value="${ex}">${ex}</option>`;
+    });
+  }
+  renderChart();
+}
+
+function renderChart() {
+  const muscle = MUSCLES.find(m => document.getElementById('chartMuscle').value === m.id);
+  const exName = document.getElementById('chartExercise').value;
+  const empty = document.getElementById('chartEmpty');
+  const canvas = document.getElementById('mainChart');
+
+  if (!muscle || !exName) {
+    empty.style.display = 'block';
+    canvas.style.display = 'none';
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    return;
+  }
+
+  // 日付ごとの最大重量を集計
+  const points = {};
+  sessions.forEach(session => {
+    const muscleSets = session.sets.filter(s => s.muscle === muscle.label && s.exercise === exName);
+    if (muscleSets.length > 0) {
+      const maxWeight = Math.max(...muscleSets.map(s => parseFloat(s.weight) || 0));
+      if (!points[session.date] || maxWeight > points[session.date]) {
+        points[session.date] = maxWeight;
+      }
+    }
+  });
+
+  const dates = Object.keys(points).sort();
+  if (dates.length === 0) {
+    empty.style.display = 'block';
+    canvas.style.display = 'none';
+    if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+    return;
+  }
+
+  empty.style.display = 'none';
+  canvas.style.display = 'block';
+
+  if (chartInstance) chartInstance.destroy();
+
+  chartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: dates.map(d => d.slice(5)),
+      datasets: [{
+        label: `${exName} 最大重量 (kg)`,
+        data: dates.map(d => points[d]),
+        borderColor: '#6B3FA0',
+        backgroundColor: 'rgba(107,63,160,0.12)',
+        borderWidth: 2.5,
+        pointBackgroundColor: '#6B3FA0',
+        pointRadius: 5,
+        tension: 0.3,
+        fill: true,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.parsed.y} kg`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: false,
+          ticks: { font: { size: 11, weight: 'bold' }, color: '#555', callback: v => `${v}kg` },
+          grid: { color: 'rgba(107,63,160,0.08)' }
+        },
+        x: {
+          ticks: { font: { size: 10, weight: 'bold' }, color: '#555', maxRotation: 30 },
+          grid: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function renderHistory() {
+  const el = document.getElementById('historyList');
+  if (sessions.length === 0) {
+    el.innerHTML = `<div class="empty-p2"><div class="empty-icon">🏋️</div><p>まだ記録がありません。<br>トレーニングを記録してみよう！</p></div>`;
+    return;
+  }
+
+  // Group by date, latest first
+  const byDate = {};
+  sessions.forEach(s => {
+    if (!byDate[s.date]) byDate[s.date] = [];
+    byDate[s.date].push(s);
+  });
+
+  el.innerHTML = Object.keys(byDate).sort().reverse().map(date => {
+    const daySessions = byDate[date];
+    const allSets = daySessions.flatMap(s => s.sets);
+    const muscles = [...new Set(allSets.map(s => s.muscle))].join(' / ');
+    const totalSets = allSets.length;
+    const rows = allSets.map(s =>
+      `<div class="history-session-row">
+        <span>${s.muscle} › ${s.exercise}</span>
+        <span class="history-session-right">${s.weight || 0}kg × ${s.reps}回 <span style="color:#E53E3E;font-size:10px;">${s.interval}</span></span>
+      </div>`
+    ).join('');
+    return `
+      <div class="history-card">
+        <div class="history-date-header">${date}｜${muscles}｜計${totalSets}セット</div>
+        ${rows}
+      </div>
+    `;
+  }).join('');
+}
+
+// ===== TOAST =====
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ===== INIT =====
+buildUI();
+initGPS();
+
+// バナー初期状態
+document.getElementById('saveBanner').classList.add('page1-active');
+document.getElementById('saveSesBtn').style.opacity = '0.45';
+document.getElementById('saveSesBtn').style.pointerEvents = 'none';
+
+// Add some dummy data for demo if empty
+if (sessions.length === 0) {
+  const demo = [
+    { date: '2026-06-20', sets: [
+      { muscle: '胸', exercise: 'ベンチプレス', reps: 10, weight: 60, interval: '1:30.0' },
+      { muscle: '胸', exercise: 'ベンチプレス', reps: 8,  weight: 65, interval: '1:45.0' },
+      { muscle: '背中', exercise: 'ラットプルダウン', reps: 12, weight: 50, interval: '1:20.0' },
+    ]},
+    { date: '2026-06-23', sets: [
+      { muscle: '胸', exercise: 'ベンチプレス', reps: 10, weight: 67.5, interval: '1:25.0' },
+      { muscle: '肩', exercise: 'ショルダープレス', reps: 10, weight: 30, interval: '1:30.0' },
+    ]},
+    { date: '2026-06-25', sets: [
+      { muscle: '脚', exercise: 'スクワット', reps: 10, weight: 80, interval: '2:00.0' },
+      { muscle: '脚', exercise: 'レッグプレス', reps: 12, weight: 100, interval: '1:30.0' },
+      { muscle: '胸', exercise: 'ベンチプレス', reps: 10, weight: 70, interval: '1:35.0' },
+    ]},
+  ];
+  sessions = demo;
+  localStorage.setItem('af_sessions', JSON.stringify(sessions));
+}
+</script>
+</body>
+</html>
